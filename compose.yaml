@@ -1,0 +1,52 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM debian:bookworm-slim
+        COPY --chmod=755 app /app
+        CMD ["/app"]
+    env_file: .env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/app", "--healthcheck"]
+      interval: 5s
+      timeout: 5s
+
+  caddy:
+    image: caddy:2-alpine
+    env_file: .env
+    ports:
+      - 80:80
+      - 443:443
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy_data:/data
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:9
+    profiles: [dev]
+    environment:
+      - MONGO_INITDB_DATABASE=telegram-youtube-bot
+    ports:
+      - 27017:27017
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+
+configs:
+  caddyfile:
+    content: |
+      {$$DOMAIN} {
+        reverse_proxy app:{$$PORT}
+      }
+
+volumes:
+  caddy_data:
+  mongo_data:

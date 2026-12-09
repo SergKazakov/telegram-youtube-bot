@@ -1,8 +1,5 @@
 name: CI
 
-env:
-  APP_NAME: ${{ github.event.repository.name }}
-
 on:
   push:
     branches: [master]
@@ -23,9 +20,11 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: artifacts
+          include-hidden-files: true
           path: |
-            cli
-            ${{ env.APP_NAME }}.service
+            .dockerignore
+            app
+            compose.yaml
 
   deploy:
     needs: ci
@@ -39,7 +38,7 @@ jobs:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
-          source: "cli,${{ env.APP_NAME }}.service"
+          source: .dockerignore,app,compose.yaml
           target: /tmp
       - uses: appleboy/ssh-action@v1
         with:
@@ -48,21 +47,10 @@ jobs:
           key: ${{ secrets.SSH_KEY }}
           script: |
             set -e
+            rm -rf ${{ secrets.APP_DIR }}
             mkdir -p ${{ secrets.APP_DIR }}
-            mv /tmp/{cli,${{ env.APP_NAME }}.service} "${{ secrets.APP_DIR }}/"
+            mv /tmp/{.dockerignore,app,compose.yaml} ${{ secrets.APP_DIR }}
             cd ${{ secrets.APP_DIR }}
             echo '${{ secrets.ENV_FILE }}' > .env
-            . .env
-            cat > /tmp/Caddyfile <<EOF
-            ${DOMAIN} {
-              reverse_proxy localhost:${PORT}
-            }
-            EOF
-            caddy validate --config /tmp/Caddyfile
-            cp /tmp/Caddyfile /etc/caddy/Caddyfile
-            systemctl reload caddy
-            chmod +x cli
-            cp ${{ env.APP_NAME }}.service /etc/systemd/system/
-            systemctl daemon-reload
-            systemctl enable ${{ env.APP_NAME }}
-            systemctl restart ${{ env.APP_NAME }}
+            docker compose config --quiet
+            docker compose up -d --build --wait --remove-orphans

@@ -4,7 +4,7 @@
   "workspaces": {
     "": {
       "dependencies": {
-        "@googleapis/youtube": "^40.1.1",
+        "@googleapis/youtube": "^42.0.0",
         "axios": "^1.22.0",
         "dayjs": "^1.11.23",
         "envalid": "^9.0.0",
@@ -57,7 +57,7 @@
 
     "@eslint/plugin-kit": ["@eslint/plugin-kit@0.7.3", "", { "dependencies": { "@eslint/core": "^1.2.1", "levn": "^0.4.1" } }, "sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q=="],
 
-    "@googleapis/youtube": ["@googleapis/youtube@40.1.1", "", { "dependencies": { "googleapis-common": "^9.0.0" } }, "sha512-c0pHNmTBqHbUdHpzOWfTexZNLAAZn5N9upRvD9InqZxo/5dxtHiQfDiFOtoVUOT86HmrBvw9gXuXHIUtE5N9wg=="],
+    "@googleapis/youtube": ["@googleapis/youtube@42.0.0", "", { "dependencies": { "googleapis-common": "^9.0.0" } }, "sha512-8/cBadD5tFia66/C1RTZavWUKuAKhw/8mhEM2/wER9L8+ET5/5uzb8fDBag/WCaqePOxTm9i6TXcMtyn40zV/Q=="],
 
     "@grpc/grpc-js": ["@grpc/grpc-js@1.14.4", "", { "dependencies": { "@grpc/proto-loader": "^0.8.0", "@js-sdsl/ordered-map": "^4.4.2" } }, "sha512-k9Dj3DV/itK9D06Y8f190Qgop7/Ui+D0njFV3LHMPwPT75DpXLQohE9Wmz0QElrJnzsjB7KPWiKJbOl7IPDArQ=="],
 

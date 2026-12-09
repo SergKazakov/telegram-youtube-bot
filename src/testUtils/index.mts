@@ -59,8 +59,8 @@ export const createVideo = (attrs?: Partial<VideoSchema>) =>
   videoCollection.insertOne({
     _id: "videoId",
     publishedAt: new Date(),
-    authorName: "name",
-    title: "title",
+    authorName: `A & <Author> "quoted" 'name'`,
+    title: `A & <Title> "quoted" 'title'`,
     thumbnail: null,
     ...attrs,
   })

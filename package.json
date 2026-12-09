@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "build": "bun build src/index.mts --check --compile --outfile=cli",
+    "build": "bun build src/index.mts --check --compile --outfile=app",
     "dev": "bun --watch src/index.mts",
     "test": "TESTCONTAINERS_RYUK_DISABLED=true bun run --bun vitest run"
   },
@@ -11,7 +11,7 @@
     "semi": false
   },
   "dependencies": {
-    "@googleapis/youtube": "^40.1.1",
+    "@googleapis/youtube": "^42.0.0",
     "axios": "^1.22.0",
     "dayjs": "^1.11.23",
     "envalid": "^9.0.0",
