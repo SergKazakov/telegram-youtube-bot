@@ -2,7 +2,9 @@ import { expect, it, vi } from "vitest"
 
 import { getOAuth2Client, signState } from "../lib/__mocks__/oauth.mts"
 import { chatCollection } from "../mongodb.mts"
-import { client } from "../testUtils/index.mts"
+import { setupServer } from "../testUtils/index.mts"
+
+const client = setupServer()
 
 const send = (params: Record<string, string>) =>
   client("/oauth2callback", { params })

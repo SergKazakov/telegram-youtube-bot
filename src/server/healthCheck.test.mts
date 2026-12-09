@@ -1,6 +1,8 @@
 import { expect, it } from "vitest"
 
-import { client } from "../testUtils/index.mts"
+import { setupServer } from "../testUtils/index.mts"
+
+const client = setupServer()
 
 it("should return 204", async () => {
   const { status } = await client.head("/healthcheck")

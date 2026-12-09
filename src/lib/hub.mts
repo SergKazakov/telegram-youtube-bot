@@ -18,6 +18,7 @@ export const subscribeToChannel = (id: string) =>
       ["hub.mode", "subscribe"],
       ["hub.secret", env.HUB_SECRET],
       ["hub.topic", buildFeedUrlToSubscribe(id)],
+      ["hub.verify_token", env.HUB_VERIFICATION_TOKEN],
       ["hub.verify", "async"],
     ]),
     { timeout: env.HUB_TIMEOUT },

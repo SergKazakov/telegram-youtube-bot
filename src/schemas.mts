@@ -33,8 +33,9 @@ export type FeedEntry = yup.InferType<
 
 export const schemaToConfirmSubscription = yup.object({
   "hub.challenge": yup.string().trim().required(),
-  "hub.topic": yup.string().url().required(),
   "hub.mode": yup.string().oneOf(["subscribe", "unsubscribe"]).required(),
+  "hub.topic": yup.string().url().required(),
+  "hub.verify_token": yup.string(),
 })
 
 export const schemaToHandleOAuth2Callback = yup.object({

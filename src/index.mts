@@ -1,14 +1,58 @@
-import { startBot } from "./bot/index.mts"
-import { setupCron } from "./cron/index.mts"
-import { setupDatabase } from "./mongodb.mts"
-import { createServer } from "./server/createServer.mts"
+import { parseArgs } from "node:util"
 
-await setupDatabase()
+const {
+  values: { healthcheck },
+} = parseArgs({
+  args: Bun.argv,
+  options: { healthcheck: { type: "boolean" } },
+  strict: true,
+  allowPositionals: true,
+})
 
-setupCron()
+if (healthcheck) {
+  try {
+    const { default: axios } = await import("axios")
 
-const server = createServer()
+    const { env } = await import("./env.mts")
 
-console.log(`Listening on ${server.url.port}`)
+    await axios.head(`http://localhost:${env.PORT}/healthcheck`, {
+      timeout: env.HEALTHCHECK_TIMEOUT,
+    })
+  } catch {
+    process.exitCode = 1
+  }
+} else {
+  const { startBot } = await import("./bot/index.mts")
 
-await startBot()
+  const { setupCron } = await import("./cron/index.mts")
+
+  const { closeDatabase, setupDatabase } = await import("./mongodb.mts")
+
+  const { createServer } = await import("./server/createServer.mts")
+
+  await setupDatabase()
+
+  const stopCron = setupCron()
+
+  await startBot()
+
+  const server = createServer()
+
+  console.log(`Listening on ${server.url.port}`)
+
+  let shutdownPromise: Promise<void> | undefined
+
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.once(signal, async () => {
+      shutdownPromise ??= (async () => {
+        try {
+          await Promise.all([server.stop(), stopCron()])
+        } finally {
+          await closeDatabase()
+        }
+      })()
+
+      await shutdownPromise
+    })
+  }
+}

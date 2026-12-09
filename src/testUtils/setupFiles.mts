@@ -1,7 +1,3 @@
-import { tmpdir } from "node:os"
-import { join } from "node:path"
-
-import { ObjectId } from "mongodb"
 import { beforeAll, beforeEach, vi } from "vitest"
 
 Bun.env.MONGODB_URL = `${Bun.env.MONGODB_CONNECTION_STRING}/${Bun.env.VITEST_POOL_ID}`
@@ -16,28 +12,16 @@ let cleanup: () => Promise<void>
 
 beforeAll(async () => {
   const {
-    cleanup: _cleanup,
-    mongoClient,
+    cleanup: _,
+    closeDatabase,
     setupDatabase,
   } = await import("../mongodb.mts")
 
-  cleanup = _cleanup
+  cleanup = _
 
   await setupDatabase()
 
-  const { createServer } = await import("../server/createServer.mts")
-
-  const { setupClient } = await import("./index.mts")
-
-  const server = createServer(join(tmpdir(), `${new ObjectId()}.sock`))
-
-  setupClient(server.url.pathname)
-
-  return async () => {
-    await server.stop(true)
-
-    await mongoClient.close()
-  }
+  return () => closeDatabase()
 })
 
 beforeEach(() => cleanup())

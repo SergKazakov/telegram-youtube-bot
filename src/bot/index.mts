@@ -30,4 +30,8 @@ export const bot = new Telegraf(env.BOT_TOKEN)
   .action(/^updateChannelList:(.*)$/, updateChannelList)
   .action(/^openChannel:(.+)$/, openChannel)
 
-export const startBot = () => bot.launch({ allowedUpdates: [] })
+export const startBot = () =>
+  bot.telegram.setWebhook(`${env.PUBLIC_URL}/telegram/webhook`, {
+    allowed_updates: [],
+    secret_token: env.TELEGRAM_WEBHOOK_SECRET,
+  })

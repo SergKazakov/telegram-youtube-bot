@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "build": "bun build src/index.mts --check --compile --outfile=cli",
+    "build": "bun build src/index.mts --check --compile --outfile=app",
     "dev": "bun --watch src/index.mts",
     "test": "TESTCONTAINERS_RYUK_DISABLED=true bun run --bun vitest run"
   },
@@ -11,21 +11,22 @@
     "semi": false
   },
   "dependencies": {
-    "@googleapis/youtube": "^40.1.1",
+    "@googleapis/youtube": "^42.0.0",
     "axios": "^1.22.0",
     "dayjs": "^1.11.23",
     "envalid": "^9.0.0",
-    "mongodb": "^7.10.0",
+    "lru-cache": "^11.6.3",
+    "mongodb": "^7.10.1",
     "telegraf": "^4.16.3",
     "yup": "^1.7.1"
   },
   "devDependencies": {
     "@skazakov/eslint-config": "https://gist.github.com/SergKazakov/23524f9406ff30a6924ca01462caa50a.git#afd27ec5678c211f01d59e8cfcedeb4bbb136d69",
-    "@types/bun": "^1.4.5",
-    "eslint": "~10.16.0",
-    "lefthook": "^2.3.2",
-    "prettier": "^3.10.2",
-    "testcontainers": "^12.2.2",
+    "@types/bun": "^1.5.0",
+    "eslint": "~10.17.0",
+    "lefthook": "^2.3.3",
+    "prettier": "^3.10.3",
+    "testcontainers": "^12.2.3",
     "typescript": "^6.0.3",
     "vitest": "5.1.2"
   }

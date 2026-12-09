@@ -126,6 +126,8 @@ it("should fail and delete subscriptions when the bot is blocked", async () => {
   await expectDelivery({ lockedAt: null, status: "failed" })
 })
 
+const message = `<a href="https://www.youtube.com/watch?v=videoId">A &amp; &lt;Author&gt; &quot;quoted&quot; &#x27;name&#x27; – A &amp; &lt;Title&gt; &quot;quoted&quot; &#x27;title&#x27;</a>`
+
 it("should send a photo when the video has a thumbnail", async () => {
   await createVideo({ thumbnail: "foo" })
 
@@ -135,7 +137,10 @@ it("should send a photo when the video has a thumbnail", async () => {
 
   await expectDelivery({ lockedAt: null, status: "delivered" })
 
-  expect(bot.telegram.sendPhoto).toHaveBeenCalledTimes(1)
+  expect(bot.telegram.sendPhoto).toHaveBeenCalledWith("chatId", "foo", {
+    caption: message,
+    parse_mode: "HTML",
+  })
 
   expect(bot.telegram.sendMessage).not.toHaveBeenCalled()
 })
@@ -151,5 +156,7 @@ it("should send a message when the video has no thumbnail", async () => {
 
   expect(bot.telegram.sendPhoto).not.toHaveBeenCalled()
 
-  expect(bot.telegram.sendMessage).toHaveBeenCalledTimes(1)
+  expect(bot.telegram.sendMessage).toHaveBeenCalledWith("chatId", message, {
+    parse_mode: "HTML",
+  })
 })

@@ -1,6 +1,9 @@
-import axios, { type AxiosInstance } from "axios"
-import { type Filter } from "mongodb"
-import { expect } from "vitest"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import axios from "axios"
+import { type Filter, ObjectId } from "mongodb"
+import { beforeAll, expect } from "vitest"
 
 import {
   type ChannelSchema,
@@ -16,12 +19,20 @@ import {
   videoCollection,
 } from "../mongodb.mts"
 
-export let client: AxiosInstance
+export const setupServer = () => {
+  const socketPath = join(tmpdir(), `${new ObjectId()}.sock`)
 
-export const setupClient = (unix: string) => {
-  client = axios.create({
+  beforeAll(async () => {
+    const { createServer } = await import("../server/createServer.mts")
+
+    const server = createServer(socketPath)
+
+    return () => server.stop(true)
+  })
+
+  return axios.create({
     maxRedirects: 0,
-    socketPath: unix,
+    socketPath,
     validateStatus: () => true,
   })
 }
@@ -59,8 +70,8 @@ export const createVideo = (attrs?: Partial<VideoSchema>) =>
   videoCollection.insertOne({
     _id: "videoId",
     publishedAt: new Date(),
-    authorName: "name",
-    title: "title",
+    authorName: `A & <Author> "quoted" 'name'`,
+    title: `A & <Title> "quoted" 'title'`,
     thumbnail: null,
     ...attrs,
   })
@@ -83,7 +94,7 @@ export const expectCounts = async (videos: number, deliveries: number) => {
 }
 
 export const expectChannel = async (
-  attrs: Omit<Partial<ChannelSchema>, "_id"> | null,
+  attrs: Partial<ChannelSchema> | null,
   filter?: Filter<ChannelSchema>,
 ) => {
   const channel = await channelCollection.findOne({
@@ -100,9 +111,7 @@ export const expectChannel = async (
   expect(channel).toMatchObject(attrs)
 }
 
-export const expectDelivery = async (
-  attrs: Omit<Partial<DeliverySchema>, "_id">,
-) => {
+export const expectDelivery = async (attrs: Partial<DeliverySchema>) => {
   await expect(
     deliveryCollection.findOne({
       _id: { chatId: "chatId", videoId: "videoId" },

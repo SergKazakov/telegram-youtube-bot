@@ -11,7 +11,9 @@ import {
 import { env } from "./env.mts"
 import { callbackUrl } from "./lib/hub.mts"
 
-export const mongoClient = await MongoClient.connect(env.MONGODB_URL)
+const mongoClient = await MongoClient.connect(env.MONGODB_URL)
+
+export const closeDatabase = () => mongoClient.close()
 
 export const db = mongoClient.db()
 

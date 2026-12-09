@@ -2,11 +2,13 @@ import { expect, it } from "vitest"
 
 import { signHub } from "../lib/hub.mts"
 import {
-  client,
   createChannel,
   createChatSubscription,
   expectCounts,
+  setupServer,
 } from "../testUtils/index.mts"
+
+const client = setupServer()
 
 const createFeed = () => /* HTML */ `
   <feed>
