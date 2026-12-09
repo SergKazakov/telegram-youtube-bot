@@ -2,11 +2,13 @@ import { expect, it } from "vitest"
 
 import { signHub } from "../lib/hub.mts"
 import {
-  client,
   createChannel,
-  createChatSubscription,
+  createSubscription,
   expectCounts,
+  setupServer,
 } from "../testUtils/index.mts"
+
+const client = setupServer()
 
 const createFeed = () => /* HTML */ `
   <feed>
@@ -51,7 +53,7 @@ it("should skip entries", async () => {
 it("should handle a valid feed", async () => {
   await createChannel()
 
-  await createChatSubscription()
+  await createSubscription()
 
   const { status } = await send(createFeed())
 

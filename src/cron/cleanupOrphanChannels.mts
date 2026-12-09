@@ -1,4 +1,4 @@
-import { channelCollection } from "../mongodb.mts"
+import { channelCollection, deliveryCollection } from "../mongodb.mts"
 
 export const cleanupOrphanChannels = async () => {
   const orphans = await channelCollection
@@ -18,7 +18,15 @@ export const cleanupOrphanChannels = async () => {
     .map(it => it._id)
     .toArray()
 
-  if (orphans.length > 0) {
-    await channelCollection.deleteMany({ _id: { $in: orphans } })
+  if (orphans.length === 0) {
+    return
   }
+
+  await Promise.all([
+    channelCollection.deleteMany({ _id: { $in: orphans } }),
+    deliveryCollection.deleteMany({
+      channelId: { $in: orphans },
+      status: "pending",
+    }),
+  ])
 }

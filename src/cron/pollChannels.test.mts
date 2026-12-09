@@ -6,13 +6,14 @@ import {
   getVideoThumbnail,
   youtubeBaseUrl,
 } from "../lib/__mocks__/youtube.mts"
-import { videoCollection } from "../mongodb.mts"
+import { type ChannelSchema } from "../mongodb.mts"
 import {
   createChannel,
-  createSubscriptions,
+  createSubscription,
   createVideo,
   expectChannel,
   expectCounts,
+  expectVideo,
 } from "../testUtils/index.mts"
 
 import { pollChannels } from "./pollChannels.mts"
@@ -43,7 +44,7 @@ const pollAndExpect = async ({
   deliveries = 0,
 }: {
   channel?: Parameters<typeof createChannel>[0]
-  expectedChannel?: Parameters<typeof expectChannel>[0]
+  expectedChannel?: Partial<ChannelSchema>
   videos?: number
   deliveries?: number
 } = {}) => {
@@ -54,17 +55,20 @@ const pollAndExpect = async ({
   const poll = async () => {
     await pollChannels(getEntries)
 
-    await expectChannel(
-      {
+    await expectChannel({
+      filter: {
+        ...(expectedChannel?.lastPolledAt !== null && {
+          $expr: { $gt: ["$lastPolledAt", before.lastPolledAt] },
+        }),
+        _id: "channelId",
+      },
+      expected: {
         lastPolledVideoId: "videoId",
         lastPolledAt: expect.any(Date),
         pollLockedAt: expect.any(Date),
         ...expectedChannel,
       },
-      expectedChannel?.lastPolledAt === null
-        ? {}
-        : { $expr: { $gt: ["$lastPolledAt", before.lastPolledAt] } },
-    )
+    })
 
     await expectCounts(videos, deliveries)
   }
@@ -113,15 +117,15 @@ it("should skip duplicate videos", async () => {
 })
 
 it("should create deliveries if MongoDB failed between the video creation and deliveries", async () => {
-  await createVideo()
+  await createSubscription()
 
-  await createSubscriptions([{ channelId: "channelId", chatId: "chatId" }])
+  await createVideo()
 
   await pollAndExpect({ videos: 1, deliveries: 1 })
 })
 
 it("should insert a video and create deliveries for the channel", async () => {
-  await createSubscriptions([{ channelId: "channelId", chatId: "chatId" }])
+  await createSubscription()
 
   const poll = await pollAndExpect({ videos: 1, deliveries: 1 })
 
@@ -135,9 +139,7 @@ it("should insert the video thumbnail", async () => {
 
   await pollAndExpect({ videos: 1 })
 
-  await expect(
-    videoCollection.findOne({ _id: "videoId" }),
-  ).resolves.toMatchObject({ thumbnail })
+  await expectVideo({ expected: { thumbnail } })
 })
 
 it("should keep pollLockedAt on error", async () => {

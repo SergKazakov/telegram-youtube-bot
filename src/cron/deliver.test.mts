@@ -3,16 +3,15 @@ import { beforeEach, expect, it, vi } from "vitest"
 
 import { bot } from "../bot/__mocks__/index.mts"
 import { env } from "../env.mts"
+import { deliveryCollection } from "../mongodb.mts"
 import {
-  chatCollection,
-  deliveryCollection,
-  subscriptionCollection,
-} from "../mongodb.mts"
-import {
-  createChatSubscription,
+  createChat,
   createDelivery,
+  createSubscription,
   createVideo,
+  expectChat,
   expectDelivery,
+  expectSubscription,
 } from "../testUtils/index.mts"
 
 import { deliver } from "./deliver.mts"
@@ -28,7 +27,7 @@ it("should fail when the video is not found", async () => {
 
   await deliver()
 
-  await expectDelivery({ lockedAt: null, status: "failed" })
+  await expectDelivery({ expected: { lockedAt: null, status: "failed" } })
 })
 
 it("should keep a delivery pending after a failed attempt", async () => {
@@ -41,10 +40,12 @@ it("should keep a delivery pending after a failed attempt", async () => {
   await deliver()
 
   await expectDelivery({
-    nextAttemptAt: new Date("2026-01-01T00:01:00.000Z"),
-    lockedAt: null,
-    status: "pending",
-    attempts: 1,
+    expected: {
+      nextAttemptAt: new Date("2026-01-01T00:01:00.000Z"),
+      lockedAt: null,
+      status: "pending",
+      attempts: 1,
+    },
   })
 
   bot.telegram.sendMessage.mockRejectedValueOnce(new Error("foo"))
@@ -62,9 +63,11 @@ it("should keep a delivery pending after a failed attempt", async () => {
   await deliver()
 
   await expectDelivery({
-    lockedAt: null,
-    status: "failed",
-    attempts: env.MAX_ATTEMPTS_TO_DELIVER,
+    expected: {
+      lockedAt: null,
+      status: "failed",
+      attempts: env.MAX_ATTEMPTS_TO_DELIVER,
+    },
   })
 })
 
@@ -93,6 +96,7 @@ it("should not send the rest after a 429", async () => {
       createdAt: expect.any(Date),
       nextAttemptAt: new Date("2026-01-01T00:01:30.000Z"),
       lockedAt: null,
+      channelId: "channelId",
       status: "pending",
       attempts: 0,
     })),
@@ -100,11 +104,13 @@ it("should not send the rest after a 429", async () => {
 })
 
 it("should fail and delete subscriptions when the bot is blocked", async () => {
+  await createChat()
+
+  await createSubscription()
+
   await createVideo()
 
   await createDelivery()
-
-  await createChatSubscription()
 
   bot.telegram.sendMessage.mockRejectedValueOnce(
     new TelegramError({
@@ -115,16 +121,14 @@ it("should fail and delete subscriptions when the bot is blocked", async () => {
 
   await deliver()
 
-  await expect(chatCollection.findOne({ _id: "chatId" })).resolves.toBeNull()
+  await expectChat({ expected: null })
 
-  await expect(
-    subscriptionCollection.findOne({
-      _id: { channelId: "channelId", chatId: "chatId" },
-    }),
-  ).resolves.toBeNull()
+  await expectSubscription({ expected: null })
 
-  await expectDelivery({ lockedAt: null, status: "failed" })
+  await expectDelivery({ expected: { lockedAt: null, status: "failed" } })
 })
+
+const message = `<a href="https://www.youtube.com/watch?v=videoId">A &amp; &lt;Author&gt; &quot;quoted&quot; &#x27;name&#x27; – A &amp; &lt;Title&gt; &quot;quoted&quot; &#x27;title&#x27;</a>`
 
 it("should send a photo when the video has a thumbnail", async () => {
   await createVideo({ thumbnail: "foo" })
@@ -133,9 +137,12 @@ it("should send a photo when the video has a thumbnail", async () => {
 
   await deliver()
 
-  await expectDelivery({ lockedAt: null, status: "delivered" })
+  await expectDelivery({ expected: { lockedAt: null, status: "delivered" } })
 
-  expect(bot.telegram.sendPhoto).toHaveBeenCalledTimes(1)
+  expect(bot.telegram.sendPhoto).toHaveBeenCalledWith("chatId", "foo", {
+    caption: message,
+    parse_mode: "HTML",
+  })
 
   expect(bot.telegram.sendMessage).not.toHaveBeenCalled()
 })
@@ -147,9 +154,11 @@ it("should send a message when the video has no thumbnail", async () => {
 
   await deliver()
 
-  await expectDelivery({ lockedAt: null, status: "delivered" })
+  await expectDelivery({ expected: { lockedAt: null, status: "delivered" } })
 
   expect(bot.telegram.sendPhoto).not.toHaveBeenCalled()
 
-  expect(bot.telegram.sendMessage).toHaveBeenCalledTimes(1)
+  expect(bot.telegram.sendMessage).toHaveBeenCalledWith("chatId", message, {
+    parse_mode: "HTML",
+  })
 })

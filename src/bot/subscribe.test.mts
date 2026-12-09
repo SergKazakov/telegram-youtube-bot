@@ -7,11 +7,7 @@ import {
   channelCollection,
   subscriptionCollection,
 } from "../mongodb.mts"
-import {
-  createChat,
-  createChatSubscription,
-  createSubscriptions,
-} from "../testUtils/index.mts"
+import { createSubscription, expectSubscription } from "../testUtils/index.mts"
 
 import { subscribe } from "./subscribe.mts"
 
@@ -63,7 +59,7 @@ const createContext = () => {
 }
 
 it("should delete stale subscriptions when youtube subscriptions are empty", async () => {
-  await createChatSubscription({ _id: "0" }, { channelId: "0", chatId: "0" })
+  await createSubscription({ _id: { channelId: "0", chatId: "0" } })
 
   setYoutubeSubscriptions([])
 
@@ -73,17 +69,18 @@ it("should delete stale subscriptions when youtube subscriptions are empty", asy
 
   expect(ctx.reply).toHaveBeenCalledWith("Queued 0 channels for subscription")
 
-  await expect(subscriptionCollection.findOne()).resolves.toBeNull()
+  await expectSubscription({
+    filter: { _id: { channelId: "0", chatId: "0" } },
+    expected: null,
+  })
 })
 
 it("should subscribe to channels and delete stale subscriptions", async () => {
-  await createChat({ _id: "0" })
+  await createSubscription({ _id: { channelId: "0", chatId: "0" } })
 
-  await createSubscriptions([
-    { channelId: "0", chatId: "0" },
-    { channelId: "1", chatId: "0" },
-    { channelId: "0", chatId: "1" },
-  ])
+  await createSubscription({ _id: { channelId: "1", chatId: "0" } })
+
+  await createSubscription({ _id: { channelId: "0", chatId: "1" } })
 
   setYoutubeSubscriptions(["1", "2"])
 
@@ -93,13 +90,13 @@ it("should subscribe to channels and delete stale subscriptions", async () => {
 
   expect(ctx.reply).toHaveBeenCalledWith("Queued 2 channels for subscription")
 
-  const attrs = { ...DEFAULT_CHANNEL, nextAttemptAt: expect.any(Date) }
+  const expected = { ...DEFAULT_CHANNEL, nextAttemptAt: expect.any(Date) }
 
   await expect(
     channelCollection.find().sort({ _id: 1 }).toArray(),
   ).resolves.toEqual([
-    { ...attrs, _id: "1" },
-    { ...attrs, _id: "2" },
+    { ...expected, _id: "1" },
+    { ...expected, _id: "2" },
   ])
 
   await expect(

@@ -1,7 +1,12 @@
-import { expect, it } from "vitest"
+import { it } from "vitest"
 
-import { DEFAULT_CHANNEL, channelCollection } from "../mongodb.mts"
-import { createChannel, createSubscriptions } from "../testUtils/index.mts"
+import {
+  createChannel,
+  createDelivery,
+  createSubscription,
+  expectChannel,
+  expectDelivery,
+} from "../testUtils/index.mts"
 
 import { cleanupOrphanChannels } from "./cleanupOrphanChannels.mts"
 
@@ -10,11 +15,25 @@ it("should delete orphan channels and keep subscribed ones", async () => {
 
   await createChannel({ _id: "alive" })
 
-  await createSubscriptions([{ channelId: "alive", chatId: "chatId" }])
+  await createSubscription({ _id: { channelId: "alive", chatId: "chatId" } })
+
+  await createDelivery({ channelId: "orphan" })
+
+  await createDelivery({
+    _id: { chatId: "chatId", videoId: "foo" },
+    channelId: "orphan",
+    status: "delivered",
+  })
 
   await cleanupOrphanChannels()
 
-  await expect(channelCollection.find().toArray()).resolves.toEqual([
-    { ...DEFAULT_CHANNEL, _id: "alive", nextAttemptAt: expect.any(Date) },
-  ])
+  await expectChannel({ filter: { _id: "orphan" }, expected: null })
+
+  await expectChannel({ filter: { _id: "alive" } })
+
+  await expectDelivery({ expected: null })
+
+  await expectDelivery({
+    filter: { _id: { chatId: "chatId", videoId: "foo" } },
+  })
 })

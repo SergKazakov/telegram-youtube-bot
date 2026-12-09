@@ -1,4 +1,4 @@
-import dayjs from "dayjs"
+import { LRUCache } from "lru-cache"
 import { type Context, Markup, type MiddlewareFn } from "telegraf"
 
 import { env } from "../env.mts"
@@ -7,6 +7,8 @@ import { getYoutubeClient, isRefreshTokenValid } from "../lib/youtube.mts"
 import { type AuthenticatedChatSchema, chatCollection } from "../mongodb.mts"
 
 export const getChat = (ctx: Context): AuthenticatedChatSchema => ctx.state.chat
+
+const cache = new LRUCache<string, true>({ max: 100, ttl: env.TOKEN_CACHE_TTL })
 
 const replyWithAuth = (ctx: Context, chatId: string) =>
   ctx.reply(
@@ -19,37 +21,26 @@ const replyWithAuth = (ctx: Context, chatId: string) =>
     ]),
   )
 
-const tokenValidityCache = new Map<string, Date>()
-
 const isTokenValid = async (refreshToken: string) => {
-  const cachedUntil = tokenValidityCache.get(refreshToken)
-
-  if (cachedUntil && dayjs().isBefore(cachedUntil)) {
+  if (cache.has(refreshToken)) {
     return true
   }
 
-  try {
-    const valid = await isRefreshTokenValid(getYoutubeClient(refreshToken))
+  const valid = await isRefreshTokenValid(getYoutubeClient(refreshToken))
 
-    if (valid) {
-      tokenValidityCache.set(
-        refreshToken,
-        dayjs().add(env.MINUTES_TO_CACHE_TOKEN, "m").toDate(),
-      )
-    } else {
-      tokenValidityCache.delete(refreshToken)
-    }
-
-    return valid
-  } catch (error) {
-    tokenValidityCache.delete(refreshToken)
-
-    throw error
+  if (valid) {
+    cache.set(refreshToken, true)
   }
+
+  return valid
 }
 
 export const requireAuth: MiddlewareFn<Context> = async (ctx, next) => {
-  const chatId = String(ctx.chat?.id)
+  if (!ctx.chat) {
+    return
+  }
+
+  const chatId = String(ctx.chat.id)
 
   const chat = await chatCollection.findOne({ _id: chatId })
 

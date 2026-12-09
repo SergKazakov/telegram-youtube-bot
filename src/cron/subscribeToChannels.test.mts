@@ -38,6 +38,8 @@ it("should retry channels with a stale lock", async () => {
   expect(subscribeToChannel).toHaveBeenCalledWith("channelId")
 })
 
+const filter = { _id: "channelId", $expr: { $gt: ["$nextAttemptAt", "$$NOW"] } }
+
 it("should release the lock and retry on failure", async () => {
   await createChannel()
 
@@ -45,10 +47,10 @@ it("should release the lock and retry on failure", async () => {
 
   await subscribe()
 
-  await expectChannel(
-    { lastRequestedAt: null, lockedAt: null },
-    { $expr: { $gt: ["$nextAttemptAt", "$$NOW"] } },
-  )
+  await expectChannel({
+    filter,
+    expected: { lastRequestedAt: null, lockedAt: null },
+  })
 })
 
 it("should subscribe to new channels", async () => {
@@ -58,8 +60,12 @@ it("should subscribe to new channels", async () => {
 
   expect(subscribeToChannel).toHaveBeenCalledWith("channelId")
 
-  await expectChannel(
-    { callbackUrl, lastRequestedAt: expect.any(Date), lockedAt: null },
-    { $expr: { $gt: ["$nextAttemptAt", "$$NOW"] } },
-  )
+  await expectChannel({
+    filter,
+    expected: {
+      callbackUrl,
+      lastRequestedAt: expect.any(Date),
+      lockedAt: null,
+    },
+  })
 })

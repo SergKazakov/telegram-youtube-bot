@@ -11,9 +11,14 @@ import { type RequestHandler } from "./types.mts"
 export const confirmSubscription: RequestHandler = async request => {
   const {
     "hub.challenge": challenge,
-    "hub.topic": topic,
     "hub.mode": mode,
+    "hub.topic": topic,
+    "hub.verify_token": verificationToken,
   } = await parseSearchParams(schemaToConfirmSubscription, request)
+
+  if (verificationToken !== env.HUB_VERIFICATION_TOKEN) {
+    return new Response(null, { status: 403 })
+  }
 
   const channelId = new URL(topic).searchParams.get("channel_id")
 
@@ -31,8 +36,6 @@ export const confirmSubscription: RequestHandler = async request => {
         },
       },
     )
-  } else {
-    await channelCollection.deleteOne({ _id: channelId })
   }
 
   return new Response(challenge, { headers: { "Content-Type": "text/plain" } })

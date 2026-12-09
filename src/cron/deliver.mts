@@ -53,7 +53,7 @@ export const deliver = async () => {
     }
 
     try {
-      const text = `<a href="${buildVideoUrl(videoId)}">${video.authorName} – ${video.title}</a>`
+      const text = `<a href="${buildVideoUrl(videoId)}">${Bun.escapeHTML(`${video.authorName} – ${video.title}`)}</a>`
 
       if (video.thumbnail) {
         await bot.telegram.sendPhoto(it._id.chatId, video.thumbnail, {

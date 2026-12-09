@@ -62,6 +62,7 @@ const createDeliveries = async ({
         createdAt: now,
         nextAttemptAt: now,
         lockedAt: null,
+        channelId,
         status: "pending" as const,
         attempts: 0,
       })
