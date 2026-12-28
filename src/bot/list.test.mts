@@ -1,7 +1,7 @@
 import { it, vi } from "vitest"
 
-import { getYoutubeClient } from "../lib/__mocks__/youtube.mts"
-import { type ChatSchema } from "../mongodb.mts"
+import * as youtube from "../lib/__mocks__/youtube.mts"
+import type * as db from "../mongodb/index.mts"
 import { createSubscription, expectSubscription } from "../testUtils/index.mts"
 
 import { unsubscribeFromChannel } from "./list.mts"
@@ -9,8 +9,9 @@ import { unsubscribeFromChannel } from "./list.mts"
 it("should unsubscribe", async () => {
   await createSubscription()
 
-  getYoutubeClient.mockReturnValue({
-    subscriptions: { list: vi.fn().mockResolvedValue({ data: { items: [] } }) },
+  youtube.getSubscriptionPage.mockResolvedValue({
+    items: [],
+    nextPageToken: undefined,
   })
 
   await unsubscribeFromChannel(
@@ -22,7 +23,7 @@ it("should unsubscribe", async () => {
         chat: {
           _id: "chatId",
           refreshToken: "refreshToken",
-        } satisfies ChatSchema,
+        } satisfies db.chat.Schema,
       },
     } as never,
     vi.fn(),

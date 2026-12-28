@@ -4,9 +4,7 @@ import { bot } from "../bot/index.mts"
 import { env } from "../env.mts"
 import { safeEqual } from "../lib/crypto.mts"
 
-import { type RequestHandler } from "./types.mts"
-
-export const onTelegramWebhook: RequestHandler = async request => {
+export const onTelegramWebhook = async (request: Bun.BunRequest) => {
   if (
     !safeEqual(
       request.headers.get("X-Telegram-Bot-Api-Secret-Token") ?? "",

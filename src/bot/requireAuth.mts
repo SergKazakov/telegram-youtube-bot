@@ -3,10 +3,10 @@ import { type Context, Markup, type MiddlewareFn } from "telegraf"
 
 import { env } from "../env.mts"
 import { buildAuthUrl, getOAuth2Client, signState } from "../lib/oauth.mts"
-import { getYoutubeClient, isRefreshTokenValid } from "../lib/youtube.mts"
-import { type AuthenticatedChatSchema, chatCollection } from "../mongodb.mts"
+import * as youtube from "../lib/youtube.mts"
+import * as db from "../mongodb/index.mts"
 
-export const getChat = (ctx: Context): AuthenticatedChatSchema => ctx.state.chat
+export const getChat = (ctx: Context): db.chat.AuthSchema => ctx.state.chat
 
 const cache = new LRUCache<string, true>({ max: 100, ttl: env.TOKEN_CACHE_TTL })
 
@@ -26,7 +26,7 @@ const isTokenValid = async (refreshToken: string) => {
     return true
   }
 
-  const valid = await isRefreshTokenValid(getYoutubeClient(refreshToken))
+  const valid = await youtube.isRefreshTokenValid(refreshToken)
 
   if (valid) {
     cache.set(refreshToken, true)
@@ -42,17 +42,14 @@ export const requireAuth: MiddlewareFn<Context> = async (ctx, next) => {
 
   const chatId = String(ctx.chat.id)
 
-  const chat = await chatCollection.findOne({ _id: chatId })
+  const chat = await db.chat.getById(chatId)
 
   if (!chat?.refreshToken) {
     return replyWithAuth(ctx, chatId)
   }
 
   if (!(await isTokenValid(chat.refreshToken))) {
-    await chatCollection.updateOne(
-      { _id: chat._id },
-      { $set: { refreshToken: null } },
-    )
+    await db.chat.invalidateRefreshToken(chat._id)
 
     return replyWithAuth(ctx, chatId)
   }

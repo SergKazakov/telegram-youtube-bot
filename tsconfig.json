@@ -1,12 +1,1 @@
-{
-  "compilerOptions": {
-    "allowImportingTsExtensions": true,
-    "lib": ["ESNext"],
-    "module": "preserve",
-    "moduleDetection": "force",
-    "noEmit": true,
-    "skipLibCheck": true,
-    "target": "ESNext",
-    "types": ["bun", "node"]
-  }
-}
+{ "extends": "@skazakov/typescript-config/bun" }

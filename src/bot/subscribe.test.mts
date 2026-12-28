@@ -1,29 +1,17 @@
 import { Context, Telegram } from "telegraf"
 import { expect, it, vi } from "vitest"
 
-import { getYoutubeClient } from "../lib/__mocks__/youtube.mts"
-import {
-  DEFAULT_CHANNEL,
-  channelCollection,
-  subscriptionCollection,
-} from "../mongodb.mts"
+import * as youtube from "../lib/__mocks__/youtube.mts"
+import * as db from "../mongodb/index.mts"
 import { createSubscription, expectSubscription } from "../testUtils/index.mts"
 
 import { subscribe } from "./subscribe.mts"
 
-const setYoutubeSubscriptions = (channelIds: string[]) =>
-  getYoutubeClient.mockReturnValue({
-    subscriptions: {
-      list: vi
-        .fn()
-        .mockResolvedValue({
-          data: {
-            items: channelIds.map(channelId => ({
-              snippet: { resourceId: { channelId }, title: "foo" },
-            })),
-          },
-        }),
-    },
+const setSubscriptions = (channelIds: db.channel.Id[]) =>
+  youtube.iterateOverSubscriptions.mockImplementation(async function* () {
+    for (const channelId of channelIds) {
+      yield { channelId, title: "foo" }
+    }
   })
 
 const createContext = () => {
@@ -61,7 +49,7 @@ const createContext = () => {
 it("should delete stale subscriptions when youtube subscriptions are empty", async () => {
   await createSubscription({ _id: { channelId: "0", chatId: "0" } })
 
-  setYoutubeSubscriptions([])
+  setSubscriptions([])
 
   const ctx = createContext()
 
@@ -82,7 +70,7 @@ it("should subscribe to channels and delete stale subscriptions", async () => {
 
   await createSubscription({ _id: { channelId: "0", chatId: "1" } })
 
-  setYoutubeSubscriptions(["1", "2"])
+  setSubscriptions(["1", "2"])
 
   const ctx = createContext()
 
@@ -90,17 +78,20 @@ it("should subscribe to channels and delete stale subscriptions", async () => {
 
   expect(ctx.reply).toHaveBeenCalledWith("Queued 2 channels for subscription")
 
-  const expected = { ...DEFAULT_CHANNEL, nextAttemptAt: expect.any(Date) }
+  const expected = {
+    ...db.channel.DEFAULT_CHANNEL,
+    nextAttemptAt: expect.any(Date),
+  }
 
   await expect(
-    channelCollection.find().sort({ _id: 1 }).toArray(),
+    db.channel.collection.find().sort({ _id: 1 }).toArray(),
   ).resolves.toEqual([
     { ...expected, _id: "1" },
     { ...expected, _id: "2" },
   ])
 
   await expect(
-    subscriptionCollection
+    db.subscription.collection
       .find()
       .sort({ "_id.chatId": 1, "_id.channelId": 1 })
       .toArray(),

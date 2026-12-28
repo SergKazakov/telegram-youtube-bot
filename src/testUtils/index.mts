@@ -5,19 +5,7 @@ import axios from "axios"
 import { type Collection, type Document, type Filter, ObjectId } from "mongodb"
 import { beforeAll, expect } from "vitest"
 
-import {
-  type ChannelSchema,
-  type ChatSchema,
-  DEFAULT_CHANNEL,
-  type DeliverySchema,
-  type SubscriptionSchema,
-  type VideoSchema,
-  channelCollection,
-  chatCollection,
-  deliveryCollection,
-  subscriptionCollection,
-  videoCollection,
-} from "../mongodb.mts"
+import * as db from "../mongodb/index.mts"
 
 export const setupServer = () => {
   const socketPath = join(tmpdir(), `${new ObjectId()}.sock`)
@@ -37,28 +25,28 @@ export const setupServer = () => {
   })
 }
 
-export const createChat = (attrs?: Partial<ChatSchema>) =>
-  chatCollection.insertOne({
+export const createChat = (attrs?: Partial<db.chat.Schema>) =>
+  db.chat.collection.insertOne({
     _id: "chatId",
     refreshToken: "refreshToken",
     ...attrs,
   })
 
-export const createChannel = (attrs?: Partial<ChannelSchema>) =>
-  channelCollection.insertOne({
-    ...DEFAULT_CHANNEL,
+export const createChannel = (attrs?: Partial<db.channel.Schema>) =>
+  db.channel.collection.insertOne({
+    ...db.channel.DEFAULT_CHANNEL,
     _id: "channelId",
     ...attrs,
   })
 
-export const createSubscription = (attrs?: Partial<SubscriptionSchema>) =>
-  subscriptionCollection.insertOne({
+export const createSubscription = (attrs?: Partial<db.subscription.Schema>) =>
+  db.subscription.collection.insertOne({
     _id: { channelId: "channelId", chatId: "chatId" },
     ...attrs,
   })
 
-export const createVideo = (attrs?: Partial<VideoSchema>) =>
-  videoCollection.insertOne({
+export const createVideo = (attrs?: Partial<db.video.Schema>) =>
+  db.video.collection.insertOne({
     _id: "videoId",
     publishedAt: new Date(),
     authorName: `A & <Author> "quoted" 'name'`,
@@ -67,8 +55,8 @@ export const createVideo = (attrs?: Partial<VideoSchema>) =>
     ...attrs,
   })
 
-export const createDelivery = (attrs?: Partial<DeliverySchema>) =>
-  deliveryCollection.insertOne({
+export const createDelivery = (attrs?: Partial<db.delivery.Schema>) =>
+  db.delivery.collection.insertOne({
     _id: { chatId: "chatId", videoId: "videoId" },
     createdAt: new Date(),
     nextAttemptAt: new Date(),
@@ -80,9 +68,11 @@ export const createDelivery = (attrs?: Partial<DeliverySchema>) =>
   })
 
 export const expectCounts = async (videos: number, deliveries: number) => {
-  await expect(videoCollection.countDocuments()).resolves.toBe(videos)
+  await expect(db.video.collection.countDocuments()).resolves.toBe(videos)
 
-  await expect(deliveryCollection.countDocuments()).resolves.toBe(deliveries)
+  await expect(db.delivery.collection.countDocuments()).resolves.toBe(
+    deliveries,
+  )
 }
 
 const createDocumentAssertion =
@@ -104,23 +94,23 @@ const createDocumentAssertion =
     expect(document).toMatchObject(expected)
   }
 
-export const expectChat = createDocumentAssertion(chatCollection, {
+export const expectChat = createDocumentAssertion(db.chat.collection, {
   _id: "chatId",
 })
 
-export const expectChannel = createDocumentAssertion(channelCollection, {
+export const expectChannel = createDocumentAssertion(db.channel.collection, {
   _id: "channelId",
 })
 
 export const expectSubscription = createDocumentAssertion(
-  subscriptionCollection,
+  db.subscription.collection,
   { _id: { channelId: "channelId", chatId: "chatId" } },
 )
 
-export const expectVideo = createDocumentAssertion(videoCollection, {
+export const expectVideo = createDocumentAssertion(db.video.collection, {
   _id: "videoId",
 })
 
-export const expectDelivery = createDocumentAssertion(deliveryCollection, {
+export const expectDelivery = createDocumentAssertion(db.delivery.collection, {
   _id: { chatId: "chatId", videoId: "videoId" },
 })

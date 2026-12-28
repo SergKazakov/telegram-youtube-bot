@@ -11,17 +11,13 @@ vi.mock("../lib/youtube.mts")
 let cleanup: () => Promise<void>
 
 beforeAll(async () => {
-  const {
-    cleanup: _,
-    closeDatabase,
-    setupDatabase,
-  } = await import("../mongodb.mts")
+  const db = await import("../mongodb/index.mts")
 
-  cleanup = _
+  cleanup = db.cleanup
 
-  await setupDatabase()
+  await db.setup()
 
-  return () => closeDatabase()
+  return () => db.close()
 })
 
 beforeEach(() => cleanup())

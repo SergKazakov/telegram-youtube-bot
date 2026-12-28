@@ -3,57 +3,35 @@ import { TelegramError } from "telegraf"
 
 import { bot } from "../bot/index.mts"
 import { env } from "../env.mts"
-import { buildVideoUrl } from "../lib/youtube.mts"
-import {
-  type DeliverySchema,
-  type VideoSchema,
-  chatCollection,
-  claimLocked,
-  deliveryCollection,
-  subscriptionCollection,
-  videoCollection,
-} from "../mongodb.mts"
-
-const updateOne = (
-  _id: DeliverySchema["_id"],
-  attrs: Partial<Omit<DeliverySchema, "_id">>,
-) =>
-  deliveryCollection.updateOne({ _id }, { $set: { ...attrs, lockedAt: null } })
+import * as youtube from "../lib/youtube.mts"
+import * as db from "../mongodb/index.mts"
 
 export const deliver = async () => {
   const now = new Date()
 
-  const deliveries = claimLocked({
-    collection: deliveryCollection,
-    lockField: "lockedAt",
-    filter: { nextAttemptAt: { $lte: now }, status: "pending" },
-    sort: { nextAttemptAt: 1 },
-    now,
-  })
+  const videoMap = new Map<db.video.Id, db.video.Schema | null>()
 
-  const videoMap = new Map<VideoSchema["_id"], VideoSchema | null>()
+  const blockedChatIds = new Set<db.chat.Id>()
 
-  const blockedChatIds = new Set<string>()
-
-  for await (const it of deliveries) {
+  for await (const it of db.delivery.claimPending(now)) {
     const videoId = it._id.videoId
 
     let video = videoMap.get(videoId)
 
     if (video === undefined) {
-      video = await videoCollection.findOne({ _id: videoId })
+      video = await db.video.getById(videoId)
 
       videoMap.set(videoId, video)
     }
 
     if (!video) {
-      await updateOne(it._id, { status: "failed" })
+      await db.delivery.updateById(it._id, { status: "failed" })
 
       continue
     }
 
     try {
-      const text = `<a href="${buildVideoUrl(videoId)}">${Bun.escapeHTML(`${video.authorName} – ${video.title}`)}</a>`
+      const text = `<a href="${youtube.buildVideoUrl(videoId)}">${Bun.escapeHTML(`${video.authorName} – ${video.title}`)}</a>`
 
       if (video.thumbnail) {
         await bot.telegram.sendPhoto(it._id.chatId, video.thumbnail, {
@@ -66,7 +44,7 @@ export const deliver = async () => {
         })
       }
 
-      await updateOne(it._id, { status: "delivered" })
+      await db.delivery.updateById(it._id, { status: "delivered" })
     } catch (error) {
       console.error(error)
 
@@ -74,7 +52,7 @@ export const deliver = async () => {
         error instanceof TelegramError
         && error.description === "Forbidden: bot was blocked by the user"
       ) {
-        await updateOne(it._id, { status: "failed" })
+        await db.delivery.updateById(it._id, { status: "failed" })
 
         blockedChatIds.add(it._id.chatId)
 
@@ -82,24 +60,19 @@ export const deliver = async () => {
       }
 
       if (error instanceof TelegramError && error.code === 429) {
-        await deliveryCollection.updateMany(
-          { lockedAt: { $in: [null, now] }, status: "pending" },
-          {
-            $set: {
-              nextAttemptAt: dayjs()
-                .add(error.parameters?.retry_after ?? 60, "s")
-                .toDate(),
-              lockedAt: null,
-            },
-          },
-        )
+        await db.delivery.retryLater({
+          now,
+          nextAttemptAt: dayjs()
+            .add(error.parameters?.retry_after ?? 60, "s")
+            .toDate(),
+        })
 
         break
       }
 
       const attempts = it.attempts + 1
 
-      await updateOne(it._id, {
+      await db.delivery.updateById(it._id, {
         ...(attempts >= env.MAX_ATTEMPTS_TO_DELIVER
           ? { status: "failed" }
           : {
@@ -116,10 +89,5 @@ export const deliver = async () => {
     return
   }
 
-  const ids = [...blockedChatIds]
-
-  await Promise.all([
-    chatCollection.deleteMany({ _id: { $in: ids } }),
-    subscriptionCollection.deleteMany({ "_id.chatId": { $in: ids } }),
-  ])
+  await db.chat.deleteBlocked([...blockedChatIds])
 }

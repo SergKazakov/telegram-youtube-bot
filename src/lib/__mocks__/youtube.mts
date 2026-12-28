@@ -8,13 +8,18 @@ export const {
   buildFeedUrlToSubscribe,
   buildThumbnailUrl,
   buildVideoUrl,
-  deleteSubscription,
-  getAllSubscriptions,
-  getSubscriptions,
-  isRefreshTokenValid,
-  youtubeBaseUrl,
+  baseUrl,
 } = await vi.importActual<typeof Youtube>("../youtube.mts")
 
-export const getYoutubeClient = vi.fn()
+export const getSubscriptionPage = vi.fn<typeof Youtube.getSubscriptionPage>()
 
-export const getVideoThumbnail = vi.fn().mockResolvedValue(null)
+export const iterateOverSubscriptions =
+  vi.fn<typeof Youtube.iterateOverSubscriptions>()
+
+export const deleteSubscription = vi.fn<typeof Youtube.deleteSubscription>()
+
+export const isRefreshTokenValid = vi.fn<typeof Youtube.isRefreshTokenValid>()
+
+export const getVideoThumbnail = vi
+  .fn<typeof Youtube.getVideoThumbnail>()
+  .mockResolvedValue(null)

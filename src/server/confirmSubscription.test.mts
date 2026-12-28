@@ -1,7 +1,7 @@
 import { expect, it } from "vitest"
 
 import { env } from "../env.mts"
-import { buildFeedUrlToSubscribe } from "../lib/__mocks__/youtube.mts"
+import * as youtube from "../lib/__mocks__/youtube.mts"
 import {
   createChannel,
   expectChannel,
@@ -29,7 +29,7 @@ const send = async (params: Record<string, string>) => {
 const buildParams = (value?: Record<string, string>) => ({
   "hub.challenge": "challenge",
   "hub.mode": "subscribe",
-  "hub.topic": buildFeedUrlToSubscribe("channelId"),
+  "hub.topic": youtube.buildFeedUrlToSubscribe("channelId"),
   "hub.verify_token": env.HUB_VERIFICATION_TOKEN,
   ...value,
 })

@@ -3,12 +3,10 @@ import { ValidationError } from "yup"
 
 import { env } from "../env.mts"
 import { parseSearchParams } from "../lib/http.mts"
-import { channelCollection } from "../mongodb.mts"
+import * as db from "../mongodb/index.mts"
 import { schemaToConfirmSubscription } from "../schemas.mts"
 
-import { type RequestHandler } from "./types.mts"
-
-export const confirmSubscription: RequestHandler = async request => {
+export const confirmSubscription = async (request: Bun.BunRequest) => {
   const {
     "hub.challenge": challenge,
     "hub.mode": mode,
@@ -27,15 +25,11 @@ export const confirmSubscription: RequestHandler = async request => {
   }
 
   if (mode === "subscribe") {
-    await channelCollection.updateOne(
-      { _id: channelId, lastRequestedAt: { $type: "date" } },
-      {
-        $set: {
-          nextAttemptAt: dayjs().add(env.DAYS_TO_RESUBSCRIBE, "d").toDate(),
-          lastConfirmedAt: new Date(),
-        },
-      },
-    )
+    await db.channel.confirmSubscription({
+      _id: channelId,
+      nextAttemptAt: dayjs().add(env.DAYS_TO_RESUBSCRIBE, "d").toDate(),
+      lastConfirmedAt: new Date(),
+    })
   }
 
   return new Response(challenge, { headers: { "Content-Type": "text/plain" } })

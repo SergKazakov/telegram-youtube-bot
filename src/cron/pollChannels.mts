@@ -1,17 +1,8 @@
 import dayjs from "dayjs"
-import { MongoServerError } from "mongodb"
 
 import { env } from "../env.mts"
-import { getEntries, getVideoThumbnail } from "../lib/youtube.mts"
-import {
-  type ChannelSchema,
-  type DeliverySchema,
-  channelCollection,
-  claimLocked,
-  deliveryCollection,
-  subscriptionCollection,
-  videoCollection,
-} from "../mongodb.mts"
+import * as youtube from "../lib/youtube.mts"
+import * as db from "../mongodb/index.mts"
 import { type FeedEntry, normalizeLinks } from "../schemas.mts"
 
 const shouldProcessEntry = async (entry: FeedEntry) => {
@@ -23,66 +14,15 @@ const shouldProcessEntry = async (entry: FeedEntry) => {
     return false
   }
 
-  try {
-    await videoCollection.insertOne({
-      _id: entry["yt:videoId"],
-      publishedAt: new Date(entry.published),
-      authorName: entry.author.name,
-      title: entry.title,
-      thumbnail: await getVideoThumbnail(entry["yt:videoId"]),
-    })
-  } catch (error) {
-    if (error instanceof MongoServerError && error.code === 11_000) {
-      return true
-    }
-
-    throw error
-  }
+  await db.video.create({
+    _id: entry["yt:videoId"],
+    publishedAt: new Date(entry.published),
+    authorName: entry.author.name,
+    title: entry.title,
+    thumbnail: await youtube.getVideoThumbnail(entry["yt:videoId"]),
+  })
 
   return true
-}
-
-const createDeliveries = async ({
-  channelId,
-  videoIds,
-  now,
-}: {
-  channelId: string
-  videoIds: string[]
-  now: Date
-}) => {
-  const cursor = subscriptionCollection.find({ "_id.channelId": channelId })
-
-  const deliveries: DeliverySchema[] = []
-
-  for await (const it of cursor) {
-    for (const videoId of videoIds) {
-      deliveries.push({
-        _id: { chatId: it._id.chatId, videoId },
-        createdAt: now,
-        nextAttemptAt: now,
-        lockedAt: null,
-        channelId,
-        status: "pending" as const,
-        attempts: 0,
-      })
-    }
-  }
-
-  if (deliveries.length === 0) {
-    return
-  }
-
-  await deliveryCollection.bulkWrite(
-    deliveries.map(it => ({
-      updateOne: {
-        filter: { _id: it._id },
-        update: { $setOnInsert: it },
-        upsert: true,
-      },
-    })),
-    { ordered: false },
-  )
 }
 
 export const processChannel = async ({
@@ -91,12 +31,12 @@ export const processChannel = async ({
   now = new Date(),
   markPolled = true,
 }: {
-  channel: ChannelSchema
+  channel: db.channel.Schema
   entries: FeedEntry[]
   now?: Date
   markPolled?: boolean
 }) => {
-  const videoIds: string[] = []
+  const videoIds: db.video.Id[] = []
 
   for (const it of entries) {
     if (it["yt:videoId"] === channel.lastPolledVideoId) {
@@ -109,36 +49,25 @@ export const processChannel = async ({
   }
 
   if (videoIds.length > 0) {
-    await createDeliveries({ channelId: channel._id, videoIds, now })
+    await db.delivery.createForVideos({ _id: channel._id, videoIds, now })
   }
 
   if (markPolled) {
-    await channelCollection.updateOne(
-      { _id: channel._id },
-      {
-        $set: {
-          lastPolledVideoId:
-            entries[0]?.["yt:videoId"] ?? channel.lastPolledVideoId,
-          lastPolledAt: now,
-        },
-      },
-    )
+    await db.channel.updateAfterPoll({
+      _id: channel._id,
+      lastPolledVideoId:
+        entries[0]?.["yt:videoId"] ?? channel.lastPolledVideoId,
+      lastPolledAt: now,
+    })
   }
 }
 
 export const pollChannels = async (
-  fetchEntries: typeof getEntries = getEntries,
+  fetchEntries: typeof youtube.getEntries = youtube.getEntries,
 ) => {
   const now = new Date()
 
-  const channels = claimLocked({
-    collection: channelCollection,
-    lockField: "pollLockedAt",
-    sort: { lastPolledAt: 1, _id: 1 },
-    now,
-  })
-
-  for await (const it of channels) {
+  for await (const it of db.channel.claimToPoll(now)) {
     try {
       await processChannel({
         channel: it,

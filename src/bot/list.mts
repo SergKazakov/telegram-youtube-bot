@@ -1,15 +1,7 @@
 import { type Context, Markup, type MiddlewareFn } from "telegraf"
 
-import {
-  buildChannelUrl,
-  deleteSubscription,
-  getSubscriptions,
-  getYoutubeClient,
-} from "../lib/youtube.mts"
-import {
-  type AuthenticatedChatSchema,
-  subscriptionCollection,
-} from "../mongodb.mts"
+import * as youtube from "../lib/youtube.mts"
+import * as db from "../mongodb/index.mts"
 
 import { getChat } from "./requireAuth.mts"
 
@@ -18,12 +10,12 @@ const buildChannelList = async ({
   pageToken,
   fn,
 }: {
-  chat: AuthenticatedChatSchema
+  chat: db.chat.AuthSchema
   pageToken?: string
   fn: Context["reply"] | Context["editMessageText"]
 }) => {
-  const { items, nextPageToken } = await getSubscriptions(
-    getYoutubeClient(chat.refreshToken),
+  const { items, nextPageToken } = await youtube.getSubscriptionPage(
+    chat.refreshToken,
     { pageToken },
   )
 
@@ -67,13 +59,11 @@ export const unsubscribeFromChannel: ActionHandler = async ctx => {
 
   const chat = getChat(ctx)
 
-  const channelId = ctx.match[1]
+  const id = ctx.match[1]
 
-  await deleteSubscription(getYoutubeClient(chat.refreshToken), channelId)
+  await youtube.deleteSubscription(chat.refreshToken, id)
 
-  await subscriptionCollection.deleteOne({
-    _id: { channelId, chatId: chat._id },
-  })
+  await db.subscription.deleteById({ channelId: id, chatId: chat._id })
 
   await buildChannelList({ chat, fn: ctx.editMessageText.bind(ctx) })
 }
@@ -81,16 +71,16 @@ export const unsubscribeFromChannel: ActionHandler = async ctx => {
 export const openChannel: ActionHandler = async ctx => {
   await ctx.answerCbQuery()
 
-  const channelId = ctx.match[1]
+  const id = ctx.match[1]
 
   await ctx.editMessageText(
-    `<a href="${buildChannelUrl(channelId)}">Open channel</a>`,
+    `<a href="${youtube.buildChannelUrl(id)}">Open channel</a>`,
     {
       ...Markup.inlineKeyboard([
         [
           Markup.button.callback(
             "❌ Unsubscribe",
-            `unsubscribeFromChannel:${channelId}`,
+            `unsubscribeFromChannel:${id}`,
           ),
         ],
         [Markup.button.callback("⬅️ Back", "updateChannelList:")],

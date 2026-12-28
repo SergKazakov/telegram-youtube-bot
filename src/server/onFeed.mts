@@ -1,10 +1,8 @@
 import { processChannel } from "../cron/pollChannels.mts"
 import { safeEqual } from "../lib/crypto.mts"
 import { signHub } from "../lib/hub.mts"
-import { channelCollection } from "../mongodb.mts"
+import * as db from "../mongodb/index.mts"
 import { schemaToHandleNotification } from "../schemas.mts"
-
-import { type RequestHandler } from "./types.mts"
 
 const getEntry = async (input: string) => {
   try {
@@ -18,7 +16,7 @@ const getEntry = async (input: string) => {
   }
 }
 
-export const onFeed: RequestHandler = async request => {
+export const onFeed = async (request: Bun.BunRequest) => {
   const rawBody = await request.text()
 
   const signature = request.headers.get("x-hub-signature")
@@ -31,9 +29,7 @@ export const onFeed: RequestHandler = async request => {
 
   const entry = await getEntry(rawBody)
 
-  const channel = entry
-    ? await channelCollection.findOne({ _id: entry["yt:channelId"] })
-    : null
+  const channel = entry ? await db.channel.getById(entry["yt:channelId"]) : null
 
   if (channel) {
     await processChannel({ channel, entries: [entry!], markPolled: false })

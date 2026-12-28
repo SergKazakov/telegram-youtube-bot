@@ -1,12 +1,8 @@
 import dayjs from "dayjs"
 import { expect, it, vi } from "vitest"
 
-import {
-  buildThumbnailUrl,
-  getVideoThumbnail,
-  youtubeBaseUrl,
-} from "../lib/__mocks__/youtube.mts"
-import { type ChannelSchema } from "../mongodb.mts"
+import * as youtube from "../lib/__mocks__/youtube.mts"
+import type * as db from "../mongodb/index.mts"
 import {
   createChannel,
   createSubscription,
@@ -44,7 +40,7 @@ const pollAndExpect = async ({
   deliveries = 0,
 }: {
   channel?: Parameters<typeof createChannel>[0]
-  expectedChannel?: Partial<ChannelSchema>
+  expectedChannel?: Partial<db.channel.Schema>
   videos?: number
   deliveries?: number
 } = {}) => {
@@ -104,7 +100,7 @@ it("should skip videos older than DAYS_TO_IGNORE_VIDEO", async () => {
 
 it("should skip shorts", async () => {
   getEntries.mockResolvedValueOnce(
-    createEntry({ links: [{ "@href": `${youtubeBaseUrl}/shorts/foo` }] }),
+    createEntry({ links: [{ "@href": `${youtube.baseUrl}/shorts/foo` }] }),
   )
 
   await pollAndExpect()
@@ -133,9 +129,9 @@ it("should insert a video and create deliveries for the channel", async () => {
 })
 
 it("should insert the video thumbnail", async () => {
-  const thumbnail = buildThumbnailUrl("videoId", "maxresdefault")
+  const thumbnail = youtube.buildThumbnailUrl("videoId", "maxresdefault")
 
-  getVideoThumbnail.mockResolvedValueOnce(thumbnail)
+  youtube.getVideoThumbnail.mockResolvedValueOnce(thumbnail)
 
   await pollAndExpect({ videos: 1 })
 

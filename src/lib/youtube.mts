@@ -3,11 +3,12 @@ import { youtube } from "@googleapis/youtube"
 import axios from "axios"
 
 import { env } from "../env.mts"
+import type * as db from "../mongodb/index.mts"
 import { type FeedEntry } from "../schemas.mts"
 
 import { getOAuth2Client } from "./oauth.mts"
 
-export const getYoutubeClient = (refreshToken: string) => {
+const getClient = (refreshToken: string) => {
   const auth = getOAuth2Client()
 
   auth.setCredentials({ refresh_token: refreshToken })
@@ -15,43 +16,53 @@ export const getYoutubeClient = (refreshToken: string) => {
   return youtube({ version: "v3", auth })
 }
 
-type YoutubeClient = ReturnType<typeof getYoutubeClient>
+type ListParams = Partial<youtubeV3.Params$Resource$Subscriptions$List>
 
-export const getSubscriptions = async (
-  client: YoutubeClient,
-  rest: Partial<youtubeV3.Params$Resource$Subscriptions$List> = {},
+const fetchSubscriptions = async (
+  client: ReturnType<typeof getClient>,
+  params?: ListParams,
 ) => {
   const { data } = await client.subscriptions.list({
     maxResults: 50,
     mine: true,
     order: "alphabetical",
     part: ["snippet"],
-    ...rest,
+    ...params,
   })
 
   return {
     items: data.items
-      ? data.items.reduce<{ channelId: string; title: string }[]>((acc, it) => {
-          const channelId = it.snippet?.resourceId?.channelId
+      ? data.items.reduce<{ channelId: db.channel.Id; title: string }[]>(
+          (acc, it) => {
+            const channelId = it.snippet?.resourceId?.channelId
 
-          const title = it.snippet?.title
+            const title = it.snippet?.title
 
-          if (channelId && title) {
-            acc.push({ channelId, title })
-          }
+            if (channelId && title) {
+              acc.push({ channelId, title })
+            }
 
-          return acc
-        }, [])
+            return acc
+          },
+          [],
+        )
       : [],
     nextPageToken: data.nextPageToken,
   }
 }
 
-export const getAllSubscriptions = async function* (client: YoutubeClient) {
+export const getSubscriptionPage = async (
+  refreshToken: string,
+  params?: ListParams,
+) => fetchSubscriptions(getClient(refreshToken), params)
+
+export const iterateOverSubscriptions = async function* (refreshToken: string) {
+  const client = getClient(refreshToken)
+
   let pageToken: youtubeV3.Schema$SubscriptionListResponse["nextPageToken"]
 
   do {
-    const { items, nextPageToken } = await getSubscriptions(client, {
+    const { items, nextPageToken } = await fetchSubscriptions(client, {
       ...(pageToken && { pageToken }),
     })
 
@@ -62,9 +73,11 @@ export const getAllSubscriptions = async function* (client: YoutubeClient) {
 }
 
 export const deleteSubscription = async (
-  client: YoutubeClient,
-  channelId: string,
+  refreshToken: string,
+  channelId: db.channel.Id,
 ) => {
+  const client = getClient(refreshToken)
+
   const {
     data: { items },
   } = await client.subscriptions.list({
@@ -80,9 +93,13 @@ export const deleteSubscription = async (
   }
 }
 
-export const isRefreshTokenValid = async (client: YoutubeClient) => {
+export const isRefreshTokenValid = async (refreshToken: string) => {
   try {
-    await client.channels.list({ mine: true, maxResults: 1, part: ["id"] })
+    await getClient(refreshToken).channels.list({
+      mine: true,
+      maxResults: 1,
+      part: ["id"],
+    })
 
     return true
   } catch (error) {
@@ -94,7 +111,7 @@ export const isRefreshTokenValid = async (client: YoutubeClient) => {
   }
 }
 
-export const getEntries = async (channelId: string) => {
+export const getEntries = async (channelId: db.channel.Id) => {
   const { data } = await axios<string>(buildFeedUrlToPoll(channelId), {
     timeout: env.FEED_TIMEOUT,
   })
@@ -108,26 +125,26 @@ export const getEntries = async (channelId: string) => {
   return entry ? (Array.isArray(entry) ? entry : [entry]) : []
 }
 
-export const youtubeBaseUrl = "https://www.youtube.com"
+export const baseUrl = "https://www.youtube.com"
 
-export const buildChannelUrl = (channelId: string) =>
-  `${youtubeBaseUrl}/channel/${channelId}`
+export const buildChannelUrl = (channelId: db.channel.Id) =>
+  `${baseUrl}/channel/${channelId}`
 
-export const buildFeedUrlToPoll = (channelId: string) =>
-  `${youtubeBaseUrl}/feeds/videos.xml?channel_id=${channelId}`
+export const buildFeedUrlToPoll = (channelId: db.channel.Id) =>
+  `${baseUrl}/feeds/videos.xml?channel_id=${channelId}`
 
-export const buildFeedUrlToSubscribe = (channelId: string) =>
-  `${youtubeBaseUrl}/xml/feeds/videos.xml?channel_id=${channelId}`
+export const buildFeedUrlToSubscribe = (channelId: db.channel.Id) =>
+  `${baseUrl}/xml/feeds/videos.xml?channel_id=${channelId}`
 
-export const buildVideoUrl = (videoId: string) =>
-  `${youtubeBaseUrl}/watch?v=${videoId}`
+export const buildVideoUrl = (videoId: db.video.Id) =>
+  `${baseUrl}/watch?v=${videoId}`
 
 export const buildThumbnailUrl = (
-  videoId: string,
+  videoId: db.video.Id,
   quality: "maxresdefault" | "hqdefault",
 ) => `https://img.youtube.com/vi/${videoId}/${quality}.jpg`
 
-export const getVideoThumbnail = async (videoId: string) => {
+export const getVideoThumbnail = async (videoId: db.video.Id) => {
   for (const quality of ["maxresdefault", "hqdefault"] as const) {
     const url = buildThumbnailUrl(videoId, quality)
 

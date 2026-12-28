@@ -26,11 +26,11 @@ if (healthcheck) {
 
   const { setupCron } = await import("./cron/index.mts")
 
-  const { closeDatabase, setupDatabase } = await import("./mongodb.mts")
+  const db = await import("./mongodb/index.mts")
 
   const { createServer } = await import("./server/createServer.mts")
 
-  await setupDatabase()
+  await db.setup()
 
   const stopCron = setupCron()
 
@@ -48,7 +48,7 @@ if (healthcheck) {
         try {
           await Promise.all([server.stop(), stopCron()])
         } finally {
-          await closeDatabase()
+          await db.close()
         }
       })()
 

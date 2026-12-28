@@ -1,12 +1,10 @@
-import { db } from "../mongodb.mts"
+import * as db from "../mongodb/index.mts"
 
-import { type RequestHandler } from "./types.mts"
-
-export const healthCheck: RequestHandler = async () => {
+export const healthCheck = async () => {
   let status = 204
 
   try {
-    await db.command({ ping: 1 })
+    await db.ping()
   } catch {
     status = 503
   }

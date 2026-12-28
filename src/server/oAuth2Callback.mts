@@ -7,12 +7,10 @@ import {
   getOAuth2Client,
   verifyState,
 } from "../lib/oauth.mts"
-import { chatCollection } from "../mongodb.mts"
+import * as db from "../mongodb/index.mts"
 import { schemaToHandleOAuth2Callback } from "../schemas.mts"
 
-import { type RequestHandler } from "./types.mts"
-
-export const oAuth2Callback: RequestHandler = async request => {
+export const oAuth2Callback = async (request: Bun.BunRequest) => {
   const { code, state } = await parseSearchParams(
     schemaToHandleOAuth2Callback,
     request,
@@ -33,11 +31,7 @@ export const oAuth2Callback: RequestHandler = async request => {
     throw new ValidationError("Missing refresh token")
   }
 
-  await chatCollection.updateOne(
-    { _id: chatId },
-    { $set: { refreshToken } },
-    { upsert: true },
-  )
+  await db.chat.saveRefreshToken(chatId, refreshToken)
 
   await bot.telegram.sendMessage(chatId, "Success")
 

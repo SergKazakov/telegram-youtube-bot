@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest"
 
 import { bot } from "../bot/__mocks__/index.mts"
 import { env } from "../env.mts"
-import { deliveryCollection } from "../mongodb.mts"
+import * as db from "../mongodb/index.mts"
 import {
   createChat,
   createDelivery,
@@ -50,7 +50,7 @@ it("should keep a delivery pending after a failed attempt", async () => {
 
   bot.telegram.sendMessage.mockRejectedValueOnce(new Error("foo"))
 
-  await deliveryCollection.updateOne(
+  await db.delivery.collection.updateOne(
     { _id: { chatId: "chatId", videoId: "videoId" } },
     {
       $set: {
@@ -90,7 +90,7 @@ it("should not send the rest after a 429", async () => {
 
   expect(bot.telegram.sendMessage).toHaveBeenCalledTimes(1)
 
-  await expect(deliveryCollection.find().toArray()).resolves.toEqual(
+  await expect(db.delivery.collection.find().toArray()).resolves.toEqual(
     Array.from({ length: 2 }, () => ({
       _id: expect.any(Object),
       createdAt: expect.any(Date),
